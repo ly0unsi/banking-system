@@ -1,0 +1,22 @@
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Build output and caches
+**/target/
+**/build/
+**/bin/
+**/.gradle/
+*.class
+*.log
+
+# IDE and operating system files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Incidental system folders
+/Microsoft/
