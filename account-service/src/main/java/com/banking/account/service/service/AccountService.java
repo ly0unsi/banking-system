@@ -89,6 +89,17 @@ public class AccountService {
         accountRepo.save(account);
     }
 
+    @Transactional
+    public void creditBalance(String accountNumber, BigDecimal amount) {
+        if (amount == null || amount.signum() <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Amount must be positive");
+        }
+
+        Account account = findAccount(accountNumber);
+        account.setBalance(account.getBalance().add(amount));
+        accountRepo.save(account);
+    }
+
     private String generateAccountNumber() {
         String accountNumber;
         do {
