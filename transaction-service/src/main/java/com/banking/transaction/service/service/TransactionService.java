@@ -6,6 +6,7 @@ import com.banking.transaction.service.dto.TransferRequest;
 import com.banking.transaction.service.entity.Transaction;
 import com.banking.transaction.service.entity.TransactionStatus;
 import com.banking.transaction.service.entity.TransactionType;
+import com.banking.transaction.service.event.TransactionInitiatedEvent;
 import com.banking.transaction.service.repo.TransactionRepo;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -28,6 +29,9 @@ import org.springframework.web.server.ResponseStatusException;
 public class TransactionService {
 
     private static final String TRANSACTION_COMPLETED_TOPIC = "transaction.completed";
+    private static final String TRANSACTION_FAILED_TOPIC = "transaction.failed";
+    private static final String TRANSACTION_FLAGGED_TOPIC = "transaction.flagged";
+    private static final String TRANSACTION_INITIATED_TOPIC = "transaction.initiated";
 
     private final TransactionRepo transactionRepo;
     private final AccountClient accountClient;
@@ -57,7 +61,8 @@ public class TransactionService {
         transaction.setStatus(TransactionStatus.PROCESSING);
         transaction.setDescription(request.getDescription());
         transaction.setReferenceNumber("TXN" + UUID.randomUUID().toString().replace("-", "").toUpperCase());
-        return toResponse(transactionRepo.save(transaction));
+        transactionRepo.save(transaction);
+        return executeTransfer(transaction);
     }
 
     public TransactionResponse verifyOTP(String transactionId, String otp) {
@@ -76,19 +81,17 @@ public class TransactionService {
     private TransactionResponse executeTransfer(Transaction transaction) {
         boolean senderDebited = false;
         try {
-            transaction.setStatus(TransactionStatus.PROCESSING);
-            transactionRepo.save(transaction);
 
             accountClient.deductBalance(transaction.getSenderAccountNumber(), transaction.getAmount());
             senderDebited = true;
 
-            Map<String, Object> event = new HashMap<>();
-            event.put("transactionId", transaction.getId());
-            event.put("senderAccountNumber", transaction.getSenderAccountNumber());
-            event.put("receiverAccountNumber", transaction.getReceiverAccountNumber());
-            event.put("amount", transaction.getAmount());
-            event.put("referenceNumber", transaction.getReferenceNumber());
-            kafkaTemplate.send(TRANSACTION_COMPLETED_TOPIC, transaction.getId(), event).get(10, TimeUnit.SECONDS);
+            TransactionInitiatedEvent event = new TransactionInitiatedEvent(
+                    transaction.getId(),
+                    transaction.getSenderAccountNumber(),
+                    transaction.getReceiverAccountNumber(),
+                    transaction.getAmount(),
+                    transaction.getReferenceNumber());
+            kafkaTemplate.send(TRANSACTION_INITIATED_TOPIC, transaction.getId(), event).get(10, TimeUnit.SECONDS);
 
             transaction.setStatus(TransactionStatus.COMPLETED);
             transaction.setCompletedAt(LocalDateTime.now());
