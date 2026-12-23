@@ -86,11 +86,14 @@ services:
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:-localdev}
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      SERVICES_ACCOUNT_URL: http://account-service:8080
+      TRANSACTION_OTP_DEV_CODE: ${TRANSACTION_OTP_DEV_CODE:-123456}
       SPRING_CLOUD_OPENFEIGN_CLIENT_CONFIG_DEFAULT_CONNECT_TIMEOUT: 5000
       SPRING_CLOUD_OPENFEIGN_CLIENT_CONFIG_DEFAULT_READ_TIMEOUT: 5000
     depends_on:
       mysql: { condition: service_healthy }
       kafka: { condition: service_healthy }
+      account-service: { condition: service_started }
 
   fraud-detection-service:
     build: ./fraud-detection-service

@@ -57,4 +57,12 @@ public class AccountController {
         accountService.deductBalance(accountNumber, amount);
         return ResponseEntity.ok("Balance deducted Successfully");
     }
+
+    @PutMapping("/{accountNumber}/credit")
+    public ResponseEntity<String> creditBalance(
+            @PathVariable String accountNumber,
+            @RequestParam BigDecimal amount) {
+        accountService.creditBalance(accountNumber, amount);
+        return ResponseEntity.ok("Balance credited Successfully");
+    }
 }
