@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -36,9 +36,7 @@ public class TransactionService {
     private final TransactionRepo transactionRepo;
     private final AccountClient accountClient;
     private final KafkaTemplate<String, Object> kafkaTemplate;
-
-    @Value("${transaction.otp.dev-code:123456}")
-    private String developmentOtp;
+    private final StringRedisTemplate redisTemplate;
 
     public TransactionResponse transfer(TransferRequest request) {
         if (request.getSenderAccountNumber() == null || request.getReceiverAccountNumber() == null
@@ -68,13 +66,16 @@ public class TransactionService {
     public TransactionResponse verifyOTP(String transactionId, String otp) {
         Transaction transaction = transactionRepo.findById(transactionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
-        if (transaction.getStatus() != TransactionStatus.PROCESSING) {
+        if (transaction.getStatus() != TransactionStatus.PENDING_VERIFICATION) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Transaction is not waiting for OTP verification");
         }
-        if (otp == null || !developmentOtp.equals(otp.trim())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid OTP");
+        String otpKey = "verification:otp:" + transactionId;
+        String expectedOtp = redisTemplate.opsForValue().get(otpKey);
+        if (otp == null || expectedOtp == null || !expectedOtp.equals(otp.trim())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid or expired OTP");
         }
 
+        redisTemplate.delete(otpKey);
         return executeTransfer(transaction);
     }
 

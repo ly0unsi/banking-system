@@ -85,13 +85,16 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/transactions?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:-localdev}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       SERVICES_ACCOUNT_URL: http://account-service:8080
-      TRANSACTION_OTP_DEV_CODE: ${TRANSACTION_OTP_DEV_CODE:-123456}
+      TRANSACTION_OTP_EXPIRY_MINUTES: ${TRANSACTION_OTP_EXPIRY_MINUTES:-5}
       SPRING_CLOUD_OPENFEIGN_CLIENT_CONFIG_DEFAULT_CONNECT_TIMEOUT: 5000
       SPRING_CLOUD_OPENFEIGN_CLIENT_CONFIG_DEFAULT_READ_TIMEOUT: 5000
     depends_on:
       mysql: { condition: service_healthy }
+      redis: { condition: service_healthy }
       kafka: { condition: service_healthy }
       account-service: { condition: service_started }
 
